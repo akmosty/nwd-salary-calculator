@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حاسبة المرتب</title>
+<style>
+:root{--bg:#f3f5f4;--card:#fff;--ink:#1c2a2b;--mute:#66767a;--line:#d9e0df;--acc:#0d5c63;--accbg:#e1efef;--neg:#a23b2a;--inp:#fbfcfc;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121a1b;--card:#1a2526;--ink:#e6eeee;--mute:#92a4a7;--line:#2b3b3d;--acc:#5fc2c9;--accbg:#173a3d;--neg:#ee8a76;--inp:#142021}}
+:root[data-theme="dark"]{--bg:#121a1b;--card:#1a2526;--ink:#e6eeee;--mute:#92a4a7;--line:#2b3b3d;--acc:#5fc2c9;--accbg:#173a3d;--neg:#ee8a76;--inp:#142021}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Tajawal",system-ui,"Segoe UI",Tahoma,sans-serif;line-height:1.6}
+main{max-width:1000px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.5rem;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 20px;font-size:.95rem}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px}
+h2{font-size:1.05rem;margin:0 0 12px}
+.f{display:grid;grid-template-columns:1fr 130px;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.f:last-of-type{border-bottom:0}
+.f small{display:block;color:var(--mute);font-size:.78rem}
+input[type=number]{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--inp);color:var(--ink);font:inherit;text-align:left;direction:ltr}
+input:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:12px;color:var(--mute);font-size:.88rem}
+button{margin-top:14px;padding:8px 16px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.net{background:var(--accbg);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.net span{display:block;color:var(--mute);font-size:.9rem}
+.net b{font-size:2.3rem;color:var(--acc);direction:ltr;display:inline-block;line-height:1.2}
+.net i{font-style:normal;color:var(--mute);margin-inline-start:6px}
+.r{display:flex;justify-content:space-between;gap:8px;padding:5px 0}
+.r span:last-child{direction:ltr;font-variant-numeric:tabular-nums}
+.r.t{font-weight:700;border-top:1px solid var(--line);margin-top:4px;padding-top:8px}
+.neg span:last-child{color:var(--neg)}
+h3{font-size:.9rem;color:var(--mute);margin:14px 0 2px;font-weight:500}
+.info{color:var(--mute);font-size:.85rem}
+</style>
+</head>
+<body>
+<main>
+<h1>حاسبة المرتب</h1>
+<p class="sub">نفس معادلات ملف TIME SHEET. عدّل الخانات وستتحدّث النتيجة مباشرة.</p>
+<div class="grid">
+<section>
+<h2>المدخلات</h2>
+<div id="inputs"></div>
+<label class="chk"><input type="checkbox" id="stamp"> خصم الدمغة من الصافي (غير مخصومة في الملف الأصلي)</label>
+<button id="reset" type="button">إعادة القيم الأصلية</button>
+</section>
+<section>
+<div class="net"><span>صافي المرتب</span><b id="net">0.00</b><i>د.ل</i></div>
+<h3>الاستحقاقات</h3><div id="earn"></div>
+<h3>الخصومات</h3><div id="ded"></div>
+<h3>للمراجعة</h3><div id="info" class="info"></div>
+</section>
+</div>
+</main>
+<script>
+const FIELDS=[
+["days","عدد الأيام","مبيت + إضافي + مقطوعة",0],
+["hours","ساعات الإضافي في اليوم","Overtime hours / day",0],
+["dayRate","قيمة اليوم (المبيت)","Overnight rate / day",0],
+["basic","الأساسي","Basic salary",0],
+["lump","المقطوعة (لكل يوم)","Lump sum / day",0],
+["incentive","الحافز","Incentive",0],
+["resp","علاوة مسؤولية","Responsibility allowance",0],
+["distinct","تمييز (نسبة من الأساسي)","مثال: 0.1 = 10%",0],
+["advance","السلفة (نسبة من الأساسي)","مثال: 0.1 = 10%",0],
+["dues","استحقاقات (تُخصم)","Dues deducted",0],
+["kids","عدد الأبناء","Children (exemption)",0]
+];
+const $=id=>document.getElementById(id);
+$("inputs").innerHTML=FIELDS.map(([id,l,h,v])=>`<div class="f"><label for="${id}">${l}<small>${h}</small></label><input type="number" id="${id}" value="${v}" min="0" step="any" inputmode="decimal"></div>`).join("");
+const num=id=>Math.max(0,parseFloat($(id).value)||0);
+const fmt=x=>x.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const row=(l,v,c="")=>`<div class="r ${c}"><span>${l}</span><span>${fmt(v)}</span></div>`;
+function calc(){
+ const days=num("days"),hours=num("hours"),dayRate=num("dayRate"),basic=num("basic"),lump=num("lump"),inc=num("incentive"),resp=num("resp"),dis=num("distinct"),adv=num("advance"),dues=num("dues"),kids=num("kids");
+ const lumpTotal=lump*days, disVal=basic*dis, advVal=basic*adv;
+ const otRate=(basic+disVal)/210*2, ot=otRate*hours*days, night=days*dayRate;
+ const gross=basic+lumpTotal+inc+disVal+night+ot+resp;
+ const ss=gross*0.05125, care=gross*0.01, taxBase=gross-ss-care;
+ const exempt=kids*25+150, taxable=taxBase-exempt;
+ const tax=taxable<=0?0:taxable<=1000?taxable*0.05:(taxable-1000)*0.1+50;
+ const stamp=taxBase*0.005, useStamp=$("stamp").checked;
+ const stampVal=useStamp?stamp:0;
+ const ded=ss+care+tax+advVal+dues+stampVal;
+ const net=gross-ded;
+ $("net").textContent=fmt(net);
+ $("earn").innerHTML=row("الأساسي",basic)+row("المقطوعة",lumpTotal)+row("الحافز",inc)+row("تمييز",disVal)+row("المبيت",night)+row("الإضافي",ot)+row("علاوة مسؤولية",resp)+row("الإجمالي للضمان",gross,"t");
+ $("ded").innerHTML=row("الضمان (5.125%)",ss,"neg")+row("الرعاية (1%)",care,"neg")+row("ضريبة الدخل",tax,"neg")+row("استحقاقات",dues,"neg")+row("السلفة",advVal,"neg")+(useStamp?row("الدمغة (0.5%)",stamp,"neg"):"")+row("إجمالي الخصومات",ded,"t neg");
+ $("info").innerHTML=`<div class="r"><span>الإجمالي للضرائب</span><span>${fmt(taxBase)}</span></div><div class="r"><span>الإعفاءات</span><span>${fmt(exempt)}</span></div><div class="r"><span>الدخل الخاضع للضريبة</span><span>${fmt(taxable)}</span></div><div class="r"><span>سعر ساعة الإضافي</span><span>${fmt(otRate)}</span></div><div class="r"><span>الدمغة (للعلم)</span><span>${fmt(stamp)}</span></div>`;
+}
+document.addEventListener("input",calc);
+$("stamp").addEventListener("change",calc);
+$("reset").addEventListener("click",()=>{FIELDS.forEach(([id,,,v])=>$(id).value=v);$("stamp").checked=false;calc()});
+calc();
+</script>
+</body>
+</html>
